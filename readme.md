@@ -1,10 +1,13 @@
 # sbt-matrix-sources
 
-Source layouts for `projectMatrix` in sbt 2.
+Makes migration to `projectMatrix` in sbt 2 from
+[`crossProject`](https://github.com/portable-scala/sbt-crossproject) a little easier:
+adds its source layout, and an ability to add a
+row for each platform and Scala version in one call.
 
 The plugin supports only one layout today, the one that is compatible with what
 [`sbt-crossproject`](https://github.com/portable-scala/sbt-crossproject) defines.
-If you move a build from `crossProject` to `projectMatrix`,
+If you move a build from [`crossProject`](https://github.com/portable-scala/sbt-crossproject) to `projectMatrix`,
 this plugin will allow every source file to remain where it is.
 
 The plugin only adds directories (as described below), it doesn't remove any that are
@@ -52,6 +55,96 @@ it adds one directory for each pair, so for JVM it would include:
 |---|---|
 | `js-jvm/src/main/{scala*,resources}` | JS and JVM rows (subdirs, as above) |
 | `jvm-native/src/main/{scala*,resources}` | JVM and Native rows (subdirs, as above) |
+
+## Adding rows
+
+Import the calls below at the top of `build.sbt`:
+
+```scala
+import sbtmatrixsources.ProjectMatrixRows.*
+```
+
+[`crossProject`](https://github.com/portable-scala/sbt-crossproject) allows adding
+multiple platforms and scala versions easily. To achieve the same with `projectMatrix`,
+use one of the `addPlatforms` overloads:
+
+```scala
+// crossProject syntax
+lazy val coreCrossProject = crossProject(JVMPlatform, JSPlatform).in(file("core"))
+  .settings(
+    crossScalaVersions := Seq("2.13.18", "3.9.0"),
+    scalacOptions += "-deprecation",
+  )
+
+// projectMatrix syntax
+lazy val coreProjectMatrix = (projectMatrix in file("core"))
+  .addPlatforms(VirtualAxis.jvm, VirtualAxis.js)("2.13.18", "3.9.0")(
+    _.settings(scalacOptions += "-deprecation")
+  )
+```
+
+`addPlatforms` adds four rows, one per platform and version. The first group takes the platforms,
+the second the Scala versions, the third a `Project => Project` function that sets up each row.
+
+Without a `CrossVersion`, a version is binary: the row for `2.13.18` is `coreProjectMatrix2_13`,
+and it publishes as `coreProjectMatrix_2.13`, since `crossVersion` keeps its default. A compiler
+plugin has to publish under the full version. Provide the cross version with the versions, and
+sbt sets `crossVersion` on each row, so the row id and the artifact suffix agree. The function
+group is optional:
+
+```scala
+lazy val plugin = (projectMatrix in file("plugin"))
+  .addPlatforms(VirtualAxis.jvm)(CrossVersion.full, "2.13.18")
+```
+
+This adds the row `plugin2_13_18`, which publishes as `plugin_2.13.18`.
+
+The axis value is what the row id carries: `2_13` above is the value `2.13`. `CrossVersionAxes`
+builds axes with other values. `CrossVersionAxes.partial("3.3.6")` has the value `3.3`, for a row
+`core3_3`; `CrossVersionAxes.full("2.13.18")` has `2.13.18`; `CrossVersionAxes.by(f)(versions*)`
+has whatever `f` returns. These set no `crossVersion`. To set one, pass it first, as in
+`CrossVersionAxes.partial(CrossVersion.binary, "3.3.6")`. `CrossVersionAxes()` with no version
+adds one row per platform without a Scala library, for Java-only code.
+
+A build can define axes of its own, for anything that is neither a platform nor a Scala version.
+An axis is a `VirtualAxis.WeakAxis` with an id suffix and a directory suffix. Add such axes after
+the versions, and put what the axis stands for in the settings of its rows:
+
+```scala
+// project/SparkAxis.scala
+case class SparkAxis(idSuffix: String, directorySuffix: String) extends VirtualAxis.WeakAxis
+
+// build.sbt
+lazy val spark = SparkAxis("Spark", "-spark")
+
+lazy val core = (projectMatrix in file("core"))
+  .addPlatforms(VirtualAxis.jvm)("2.13.18")(spark)(
+    _.settings(libraryDependencies += "org.apache.spark" %% "spark-sql" % "3.5.1")
+  )
+```
+
+This adds the row `coreSpark2_13`. The id suffix follows the platform's and precedes the
+version's.
+
+In [`crossProject`](https://github.com/portable-scala/sbt-crossproject), `jvmSettings` takes
+the settings of one platform. If the settings differ between platforms or versions, use
+`addPlatformsBy` instead: the function takes the platform and the version axis of each row. To
+vary the versions by platform, pass a function of the platform instead of the versions:
+
+```scala
+lazy val wasm = VirtualAxis.PlatformAxis("wasm", "Wasm", "wasm")
+
+lazy val lib = (projectMatrix in file("lib"))
+  .addPlatformsBy(VirtualAxis.jvm, wasm)(
+    p => if (p == wasm) Seq("2.13.18") else Seq("2.13.18", "3.9.0")
+  )((p, v) => _.settings(platform := p.value, name := s"lib-${v.scalaVersion}"))
+```
+
+No platform axis sets `platform`. Every row starts at `jvm`, and the Scala.js and Scala Native
+plugins set theirs. sbt names a row's output directory from `platform`, the Scala version and the
+module name, so the wasm row and the jvm row of one Scala version get the same directory, and sbt
+refuses to load the build. Set `platform` on the rows of a custom platform, as the `lib` example
+does with `platform := p.value`.
 
 ## Requirements
 
