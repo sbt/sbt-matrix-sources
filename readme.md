@@ -55,5 +55,5 @@ it adds one directory for each pair, so for JVM it would include:
 
 ## Requirements
 
-sbt 2, where `ProjectMatrix` is part of sbt itself. In an sbt 1 build, `sbt-projectmatrix`
-provides `projectMatrix`, and this plugin does not support that.
+sbt 2.1.0 or later, where `ProjectMatrix` is part of sbt itself. In an sbt 1 build,
+`sbt-projectmatrix` provides `projectMatrix`, and this plugin does not support that.

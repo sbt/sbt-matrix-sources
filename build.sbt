@@ -17,7 +17,7 @@ def thisBuildSettings = Def.settings(
     url = uri("https://github.com/kitbellew"),
   ) :: Nil,
   dynverSonatypeSnapshots := true,
-  scalaVersion := "3.8.4", // tied to `pluginCrossBuild / sbtVersion` below
+  scalaVersion := "3.9.0", // tied to `pluginCrossBuild / sbtVersion` below
 
   githubWorkflowBuildMatrixFailFast := Some(false),
   githubWorkflowBuild := Seq( // commands in each step
@@ -53,7 +53,7 @@ inThisBuild(thisBuildSettings)
 
 lazy val plugin = project.in(file(".")).enablePlugins(SbtPlugin).settings(
   name := "sbt-matrix-sources",
-  pluginCrossBuild / sbtVersion := "2.0.0",
+  pluginCrossBuild / sbtVersion := "2.1.0",
   scriptedLaunchOpts ++= Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
   scriptedBufferLog := false,
 )
