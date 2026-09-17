@@ -54,9 +54,16 @@ lazy val core = (projectMatrix in file("./core"))
     Seq(VirtualAxis.jvm, VirtualAxis.ScalaVersionAxis("3.7.3", "3_7")),
     identity[Project],
   )
-  /*
-   * js and native rows, so the groups the JVM row shares with them exist. Neither platform
-   * plugin is needed to name a directory.
-   */
-  .customRow(true, Seq("3.9.0"), Seq(VirtualAxis.js), _.settings(platform := "sjs1"))
-  .customRow(true, Seq("3.9.0"), Seq(VirtualAxis.native), _.settings(platform := "native0.5"))
+  // js and native rows, for js-jvm and jvm-native; stub axes, so sbt does not enable their plugins
+  .customRow(
+    true,
+    Seq("3.9.0"),
+    Seq(VirtualAxis.PlatformAxis("js", "JS", "js-stub")),
+    _.settings(platform := "sjs1"),
+  )
+  .customRow(
+    true,
+    Seq("3.9.0"),
+    Seq(VirtualAxis.PlatformAxis("native", "Native", "native-stub")),
+    _.settings(platform := "native0.5"),
+  )
