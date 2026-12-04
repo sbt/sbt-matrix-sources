@@ -39,6 +39,11 @@ def thisBuildSettings = Def.settings(
   githubWorkflowOSes := Seq("ubuntu-latest", "macos-latest", "windows-latest"),
   githubWorkflowJavaVersions := Seq(javaSpec),
   githubWorkflowPublishJavaVersion := javaSpec,
+  githubWorkflowJobSetup := {
+    val setupSbt = WorkflowStep.SetupSbt()
+    val runner = WorkflowStep.SetupSbt(Some(sbtVersion.value))
+    githubWorkflowJobSetup.value.map(step => if (step == setupSbt) runner else step)
+  },
 )
 
 inThisBuild(thisBuildSettings)
