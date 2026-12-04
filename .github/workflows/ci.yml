@@ -56,6 +56,8 @@ jobs:
 
       - name: Setup sbt
         uses: sbt/setup-sbt@v1
+        with:
+          sbt-runner-version: 2.0.8
 
       - name: Check that workflows are up to date
         shell: bash
@@ -121,6 +123,8 @@ jobs:
 
       - name: Setup sbt
         uses: sbt/setup-sbt@v1
+        with:
+          sbt-runner-version: 2.0.8
 
       - name: Download target directories (3.8.4)
         uses: actions/download-artifact@v8
