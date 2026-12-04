@@ -23,6 +23,7 @@ def thisBuildSettings = Def.settings(
     List("scripted"),
     List("scalafmtCheckRepo"),
   ).map(commands => WorkflowStep.Sbt(commands, cond = Some("!cancelled()"))),
+  githubWorkflowTargetBranches := Seq("main"),
   githubWorkflowTargetTags ++= Seq("v**"),
   githubWorkflowPublishTargetBranches := Seq(RefPredicate.StartsWith(Ref.Tag("v"))),
   githubWorkflowPublish := Seq(WorkflowStep.Sbt(
