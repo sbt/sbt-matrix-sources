@@ -1,3 +1,5 @@
+import scala.concurrent.duration.DurationInt
+
 def repoSlug = "sbt/sbt-matrix-sources"
 def repoUri = uri(s"https://github.com/$repoSlug")
 def javaSpec = JavaSpec.temurin("17")
@@ -39,6 +41,7 @@ def thisBuildSettings = Def.settings(
   githubWorkflowOSes := Seq("ubuntu-latest", "macos-latest", "windows-latest"),
   githubWorkflowJavaVersions := Seq(javaSpec),
   githubWorkflowPublishJavaVersion := javaSpec,
+  githubWorkflowBuildTimeout := Some(30.minutes),
   githubWorkflowJobSetup := {
     val setupSbt = WorkflowStep.SetupSbt()
     val runner = WorkflowStep.SetupSbt(Some(sbtVersion.value))
