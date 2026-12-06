@@ -24,6 +24,7 @@ Every row of a matrix gets `<platform_part>/src/main/<language_part>` (with the 
   - `scala`
   - `scala-<version_prefix>`, one for each prefix of the row's Scala version
     - e.g., for `scala-2.13.18`, includes the version plus `scala-2.13` and `scala-2`
+    - see also how to [customize scala dirs](#changing-the-scala-directories)
   - `java` (only under the row's own platform)
   - `resources`
 
@@ -145,6 +146,34 @@ plugins set theirs. sbt names a row's output directory from `platform`, the Scal
 module name, so the wasm row and the jvm row of one Scala version get the same directory, and sbt
 refuses to load the build. Set `platform` on the rows of a custom platform, as the `lib` example
 does with `platform := p.value`.
+
+## Changing the Scala directories
+
+The setting `projectMatrixSourcesScalaSuffixes` can be used to modify which source directories
+are used for different scala versions (defaults are described above).
+
+To add `scala-pre-2.13` to the 2.12 rows of a matrix:
+
+```scala
+lazy val munit = (projectMatrix in file("munit"))
+  .settings(
+    projectMatrixSourcesScalaSuffixes ++= { // add to the default
+      if (scalaBinaryVersion.value == "2.12") Seq("pre-2.13") else Nil
+    },
+  )
+```
+
+We can also replace the whole set of suffixes, here for one row through `addPlatformsBy` (see
+[Adding rows](#adding-rows)); the row still reads `scala`:
+
+```scala
+lazy val core = (projectMatrix in file("core"))
+  .addPlatformsBy(VirtualAxis.jvm)("2.13.18")((_, _) => // override the default
+    _.settings(projectMatrixSourcesScalaSuffixes := Seq("2.13+")),
+  )
+```
+
+Similarly, to remove an entry: `projectMatrixSourcesScalaSuffixes -= "2"`.
 
 ## Requirements
 
