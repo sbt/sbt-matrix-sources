@@ -19,6 +19,13 @@ object ProjectMatrixSourcesPlugin extends AutoPlugin:
 
   override def trigger = allRequirements
 
+  object autoImport:
+    val projectMatrixSourcesScalaSuffixes = settingKey[Seq[String]](
+      "The suffixes v, such as 2.13 or pre-2.13, for which the row reads scala-<v> under each tree",
+    )
+
+  import autoImport.*
+
   private object filters extends ScopeFilter.Make
 
   private val projectMatrixSourcesRowAxes = settingKey[Option[(File, Seq[VirtualAxis])]](
@@ -37,15 +44,23 @@ object ProjectMatrixSourcesPlugin extends AutoPlugin:
           .flatten.flatMap { case (b, axes) => if b == base then platformOf(axes) else None }
           .distinct.sorted
     },
+    projectMatrixSourcesScalaSuffixes := scalaSuffixes(
+      // use ScalaVersionAxis.scalaVersion; the `value` field is arbitrary
+      projectMatrixSourcesRowAxes.value
+        .flatMap(_._2.collectFirst { case a: VirtualAxis.ScalaVersionAxis => a.scalaVersion }),
+      crossPaths.value,
+    ),
     inConfig(Compile)(sourceDirectories("main")),
     inConfig(Test)(sourceDirectories("test")),
   )
 
   private def sourceDirectories(conf: String): Seq[Setting[?]] = Def.settings(
-    unmanagedSourceDirectories ++= layouts.value.flatMap { l =>
-      val variants = scalaDirectories(l.scalaVersion, crossPaths.value)
-      // add Java only to the platform's own directory
-      l.dir(l.platform, conf, "java") +: l.sources.flatMap(s => variants.map(l.dir(s, conf, _)))
+    unmanagedSourceDirectories ++= {
+      val variants = projectMatrixSourcesScalaSuffixes.value.map(v => s"scala-$v") :+ "scala"
+      layouts.value.flatMap(l =>
+        // add Java only to the platform's own directory
+        l.dir(l.platform, conf, "java") +: l.sources.flatMap(s => variants.map(l.dir(s, conf, _))),
+      )
     },
     unmanagedResourceDirectories ++=
       layouts.value.flatMap(l => l.sources.map(l.dir(_, conf, "resources"))),
@@ -53,20 +68,13 @@ object ProjectMatrixSourcesPlugin extends AutoPlugin:
 
   private def layouts = Def.setting(projectMatrixSourcesRowAxes.value match {
     case Some((base, axes)) => platformOf(axes).fold(Seq.empty[Layout]) { platform =>
-        // scalaVersion, not value: value is the directory suffix, which a build is free to name
-        val version = axes.collectFirst { case a: VirtualAxis.ScalaVersionAxis => a.scalaVersion }
         val sources = platformSources(projectMatrixSourcesPlatforms.value, platform)
-        Layout(base, platform, version, sources) :: Nil
+        Layout(base, platform, sources) :: Nil
       }
     case _ => Nil
   })
 
-  private final class Layout(
-      base: File,
-      val platform: String,
-      val scalaVersion: Option[String],
-      val sources: Seq[String],
-  ):
+  private final class Layout(base: File, val platform: String, val sources: Seq[String]):
     def dir(src: String, conf: String, subdir: String): File = base / src / "src" / conf / subdir
 
   private def platformOf(axes: Seq[VirtualAxis]): Option[String] = axes
@@ -84,17 +92,16 @@ object ProjectMatrixSourcesPlugin extends AutoPlugin:
       .collect { case s if s.nonEmpty && s.size < others.size => (platform +: s).sorted.mkString("-") }
     platform +: "shared" +: groups
 
-  /** `scala-2.13.18`, then every shorter prefix of it, then `scala`. */
-  private def scalaDirectories(version: Option[String], crossPaths: Boolean): List[String] =
+  /** `2.13.18`, then every shorter prefix of it, cut at a dot. */
+  private def scalaSuffixes(version: Option[String], crossPaths: Boolean): List[String] =
     version match
       case Some(v) if crossPaths =>
         val res = List.newBuilder[String]
         var end = v.length
         while end > 0 do
-          res += s"scala-${v.substring(0, end)}"
+          res += v.substring(0, end)
           end = v.lastIndexOf('.', end - 1)
-        res += "scala"
         res.result()
-      case _ => "scala" :: Nil
+      case _ => Nil
 
 end ProjectMatrixSourcesPlugin
